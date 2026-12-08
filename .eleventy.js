@@ -217,11 +217,21 @@ module.exports = function(eleventyConfig, opts = {}) {
     configDirs = dirs;
   });
 
+  let source;
+  eleventyConfig.on("eleventy.env", function(env) {
+    source = env?.source;
+  });
+
   let results = {};
   eleventyConfig.on("eleventy.before", function() {
     results = {};
   });
   eleventyConfig.on("eleventy.after", function() {
+    // CLI quiet mode is the documented way to swap Eleventy’s file list for this output.
+    if(eleventyConfig.quietMode && source !== "cli") {
+      return;
+    }
+
     let d = new Directory(options);
     d.setConfigDirectories(configDirs);
     d.parseResults(results);
