@@ -129,13 +129,15 @@ class Directory {
 
   // Hacky hack: For pagination templates, they are only compiled once per input file
   // so we just add to the first entry.
-  _getCompileTime(meta) {
+  _getCompileTime(meta, markReported = true) {
     let compileTime = 0;
     let key = meta.input.dir + path.sep + meta.input.filename;
     if(meta.benchmarks.compile && !this.compileBenchmarksReported[key]) {
       compileTime = meta.benchmarks.compile;
 
-      this.compileBenchmarksReported[key] = true;
+      if(markReported) {
+        this.compileBenchmarksReported[key] = true;
+      }
     }
     return compileTime;
   }
@@ -153,6 +155,29 @@ class Directory {
       this.displayFileSize(meta.size),
       this.displayTime(compileTime + meta.benchmarks.render),
     ];
+  }
+
+  sortByKeys(obj) {
+    if(typeof this.options.sort === "function") {
+      let entries = Object.keys(obj).map(key => {
+        let isFile = key.startsWith(SPECIAL_FILE_KEY);
+        let totals = isFile ? this.getTotals({ [key]: obj[key] }, false) : this.getTotals(obj[key], false);
+        return {
+          key,
+          name: isFile ? key.slice(SPECIAL_FILE_KEY.length) : key,
+          type: isFile ? "file" : "directory",
+          ...totals,
+        };
+      });
+
+      let sorted = {};
+      for(let { key } of entries.sort(this.options.sort)) {
+        sorted[key] = obj[key];
+      }
+      return sorted;
+    }
+
+    return Directory.sortByKeys(obj);
   }
 
   static sortByKeys(obj) {
@@ -179,16 +204,16 @@ class Directory {
     return sorted;
   }
 
-  getTotals(obj) {
+  getTotals(obj, markReported = true) {
     let totals = { count: 0, size: 0, time: undefined };
     for(let name in obj) {
       let meta = obj[name];
       let entry;
       if(name.startsWith(SPECIAL_FILE_KEY)) {
-        let time = meta.benchmarks.render !== undefined ? this._getCompileTime(meta) + meta.benchmarks.render : undefined;
+        let time = meta.benchmarks.render !== undefined ? this._getCompileTime(meta, markReported) + meta.benchmarks.render : undefined;
         entry = { count: 1, size: meta.size, time };
       } else {
-        entry = this.getTotals(meta);
+        entry = this.getTotals(meta, markReported);
       }
 
       totals.count += entry.count;
@@ -201,7 +226,7 @@ class Directory {
   }
 
   parseResults(obj, depth = 0, level = 1) {
-    let sorted = Directory.sortByKeys(obj);
+    let sorted = this.sortByKeys(obj);
     for(let name in sorted) {
       let meta = sorted[name];
       if(name.startsWith(SPECIAL_FILE_KEY)) {

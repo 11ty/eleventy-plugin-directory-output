@@ -53,6 +53,7 @@ npm install @11ty/eleventy-plugin-directory-output
 - `columns.benchmark`: `false` hides the benchmark column.
 - `warningFileSize`: file size in bytes above which a size is shown in yellow (default `400 * 1000`).
 - `maxDepth`: number of directory levels to show (the output directory is level 1); deeper directories are summarized in a single row.
+- `sort`: comparator callback for entries in the same directory, each with `name`, `type` (`"file"` or `"directory"`), `size`, `time` and `count` (e.g. `(a, b) => b.size - a.size` for largest first).
 
 _[The full `eleventy-plugin-directory-output` documentation is on 11ty.dev](https://www.11ty.dev/docs/plugins/directory-output/)._
 
