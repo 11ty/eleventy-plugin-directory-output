@@ -94,9 +94,9 @@ class Directory {
     return !isNaN(ms) ? ms.toFixed(1) + "ms" : "";
   }
 
-  displayFileSize(size) {
+  displayFileSize(size, showWarning = true) {
     let sizeStr = (size / 1000).toFixed(1) + "kB";
-    if(size && size > this.options.warningFileSize) {
+    if(showWarning && size && size > this.options.warningFileSize) {
       return yellow(sizeStr);
     }
     return sizeStr;
@@ -179,7 +179,28 @@ class Directory {
     return sorted;
   }
 
-  parseResults(obj, depth = 0) {
+  getTotals(obj) {
+    let totals = { count: 0, size: 0, time: undefined };
+    for(let name in obj) {
+      let meta = obj[name];
+      let entry;
+      if(name.startsWith(SPECIAL_FILE_KEY)) {
+        let time = meta.benchmarks.render !== undefined ? this._getCompileTime(meta) + meta.benchmarks.render : undefined;
+        entry = { count: 1, size: meta.size, time };
+      } else {
+        entry = this.getTotals(meta);
+      }
+
+      totals.count += entry.count;
+      totals.size += entry.size;
+      if(entry.time !== undefined) {
+        totals.time = (totals.time || 0) + entry.time;
+      }
+    }
+    return totals;
+  }
+
+  parseResults(obj, depth = 0, level = 1) {
     let sorted = Directory.sortByKeys(obj);
     for(let name in sorted) {
       let meta = sorted[name];
@@ -193,13 +214,21 @@ class Directory {
           let childFile = meta[files[0]];
           let cols = this.getFileColumns(childFile, depth, green(name + "/"), FOLDER_ICON_SINGLE);
           this.output.push(cols);
+        } else if(this.options.maxDepth && level >= this.options.maxDepth) {
+          let totals = this.getTotals(meta);
+          this.output.push([
+            `${padLeftAlign("", depth)}${FOLDER_ICON_SINGLE}${green(name + "/")}`,
+            gray(`${totals.count} file${totals.count === 1 ? "" : "s"}`),
+            this.displayFileSize(totals.size, false),
+            this.displayTime(totals.time),
+          ]);
         } else {
           let cols = [
             `${padLeftAlign("", depth)}${FOLDER_ICON}${green(name + "/")}`
           ];
           this.output.push(cols);
 
-          this.parseResults(meta, depth + 2);
+          this.parseResults(meta, depth + 2, level + 1);
         }
       }
     }
